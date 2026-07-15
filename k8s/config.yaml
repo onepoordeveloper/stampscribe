@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: stampscribe
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: stampscribe-config
+  namespace: stampscribe
+data:
+  STAMPSCRIBE_REDIS_URL: redis://redis:6379/0
+  STAMPSCRIBE_S3_ENDPOINT_URL: http://minio:9000
+  STAMPSCRIBE_S3_BUCKET: stampscribe
+  STAMPSCRIBE_WHISPER_MODEL: small
+---
+# Demo credentials — use a real secret manager (sealed-secrets, external-secrets) in production.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: stampscribe-secrets
+  namespace: stampscribe
+stringData:
+  STAMPSCRIBE_S3_ACCESS_KEY: minioadmin
+  STAMPSCRIBE_S3_SECRET_KEY: minioadmin

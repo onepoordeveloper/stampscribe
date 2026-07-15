@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: stampscribe
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      terminationGracePeriodSeconds: 120  # let an in-flight chunk finish on scale-down
+      containers:
+        - name: worker
+          image: stampscribe:latest
+          imagePullPolicy: IfNotPresent
+          command: ["celery", "-A", "stampscribe.worker.tasks", "worker",
+                    "--loglevel=info", "--concurrency=1"]
+          envFrom:
+            - configMapRef: {name: stampscribe-config}
+            - secretRef: {name: stampscribe-secrets}
+          resources:
+            requests: {cpu: "1", memory: 2Gi}
+            limits: {memory: 4Gi}
+---
+# Queue-depth autoscaling via KEDA (https://keda.sh). Requires KEDA installed in
+# the cluster; delete this object to fall back to manual scaling.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  namespace: stampscribe
+spec:
+  scaleTargetRef:
+    name: worker
+  minReplicaCount: 1
+  maxReplicaCount: 20
+  cooldownPeriod: 300
+  triggers:
+    - type: redis
+      metadata:
+        address: redis:6379
+        listName: stampscribe   # Celery's default queue key = queue name
+        listLength: "2"         # target tasks per worker

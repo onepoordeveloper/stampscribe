@@ -1,0 +1,101 @@
+{
+  "info": {
+    "name": "StampScribe",
+    "description": "Async audio transcription API. Upload an audio file (any common format, max 2h / 500MB), poll the job until it completes, read the transcript with segment-level timestamps.\n\nRun `docker compose up --build` first. Set `base_url` if not using the default http://localhost:8000.\n\nSubmitting a job automatically stores its ID in the `job_id` collection variable, so the polling requests work without copy-pasting.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "job_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Submit transcription job",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+              "const body = pm.response.json();",
+              "pm.test('returns job_id', () => pm.expect(body.job_id).to.be.a('string'));",
+              "pm.collectionVariables.set('job_id', body.job_id);",
+              "console.log('job_id saved:', body.job_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": { "raw": "{{base_url}}/v1/jobs", "host": ["{{base_url}}"], "path": ["v1", "jobs"] },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "",
+              "description": "Audio file: mp3, wav, m4a, flac, ogg, opus, webm, aac, mp4, mkv... Try the files in samples/."
+            }
+          ]
+        },
+        "description": "Accepts the upload, stores it, and enqueues processing. Returns 202 with a job ID immediately — transcription happens asynchronously.\n\nErrors: 415 unsupported file type, 413 file too large (>500MB), 400 empty file."
+      }
+    },
+    {
+      "name": "Get job status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "console.log('status:', body.status,",
+              "  body.chunks_total ? `(chunks ${body.chunks_done}/${body.chunks_total})` : '');",
+              "if (body.status === 'failed') console.warn('error:', body.error);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/v1/jobs/{{job_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["v1", "jobs", "{{job_id}}"]
+        },
+        "description": "Poll until `status` is `completed` or `failed`.\n\nLifecycle: queued → preprocessing → transcribing → completed | failed.\n\nWhile transcribing, `chunks_done`/`chunks_total` show progress on long files. When completed, the response embeds the full transcript."
+      }
+    },
+    {
+      "name": "Get transcript only",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/v1/jobs/{{job_id}}/transcript",
+          "host": ["{{base_url}}"],
+          "path": ["v1", "jobs", "{{job_id}}", "transcript"]
+        },
+        "description": "Raw transcript JSON: detected language, duration, full text, and segments with start/end timestamps in seconds. 404 until the job is completed."
+      }
+    },
+    {
+      "name": "Health - liveness",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{base_url}}/healthz", "host": ["{{base_url}}"], "path": ["healthz"] },
+        "description": "Process is up. Used as the container/K8s liveness probe."
+      }
+    },
+    {
+      "name": "Health - readiness",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{base_url}}/readyz", "host": ["{{base_url}}"], "path": ["readyz"] },
+        "description": "Checks Redis and object storage connectivity. 503 if a dependency is down. Used as the K8s readiness probe."
+      }
+    }
+  ]
+}
