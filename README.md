@@ -4,7 +4,7 @@
 
 StampScribe is an open-source, self-hosted transcription service. Send it audio in any common format — up to 2 hours per file — and it returns a transcript with per-segment timestamps, in ~100 languages with automatic detection. Long recordings are split at natural pauses and transcribed in parallel across workers, so throughput scales horizontally and a crash never costs more than one chunk.
 
-Built on [faster-whisper](https://github.com/SYSTRAN/faster-whisper), FastAPI, Celery/Redis, and any S3-compatible storage (MinIO out of the box). Full architecture, failure-mode analysis, and trade-offs: [docs/design.md](docs/design.md).
+Built on [faster-whisper](https://github.com/SYSTRAN/faster-whisper), FastAPI, Celery/Redis, and any S3-compatible storage (MinIO out of the box). Full architecture, failure-mode analysis, and trade-offs: [docs/design.md](docs/design.md). Why async jobs on a queue, why Python, why no database, why up-front format normalization: [docs/decisions.md](docs/decisions.md).
 
 ## Quick start
 
